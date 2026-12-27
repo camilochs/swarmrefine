@@ -1,4 +1,4 @@
-"""python -m pytest tests     about five minutes with 4 cores; nothing calls a model."""
+"""python -m pytest tests     about ten minutes with 4 cores; nothing calls a model."""
 
 import gzip
 import json
@@ -44,7 +44,7 @@ def live(tmp_path_factory):
         "--agents",
         4,
         "--minutes",
-        2.5,
+        4,
         "--calls",
         8,
         "--url",
@@ -59,12 +59,13 @@ def live(tmp_path_factory):
 
 @pytest.fixture(scope="session")
 def recorded(tmp_path_factory):
-    """A run on the first six algorithms of a recording."""
+    """A run on the six quickest algorithms of a recording."""
     d = tmp_path_factory.mktemp("recorded")
-    with gzip.open(os.path.join(ROOT, "recordings", "500.json.gz"), "rt") as f:
-        xs = [x for x in json.load(f) if x["items"]][:6]
+    xs = sorted(
+        server.recorded(os.path.join(ROOT, "recordings", "500.json.gz"))[:6], key=lambda x: x["minute"]
+    )
     with gzip.open(d / "short.json.gz", "wt") as f:
-        json.dump(xs, f)
+        json.dump(dict(dim=5, answers=xs), f)
     code, out = command(
         "-m",
         "swarmrefine.swarm",
@@ -177,6 +178,18 @@ def test_a_score_of_the_paper(tmp_path):
     assert [float(got[f]) for f in ("f1", "f2")] == [float(stored[f]) for f in ("f1", "f2")]
 
 
+@pytest.mark.parametrize("recording", [500, 540])
+def test_a_recorded_test_again(recording):
+    """The 24 scores of an algorithm on its first instance, as they were recorded: one in components, and one of LLaMEA."""
+    xs = server.recorded(os.path.join(ROOT, "recordings", f"{recording}.json.gz"))
+    x = next(x for x in xs if sum(x["tests"][0]["f"]) / 24 > 0.3)
+    components = {i["id"]: i for i in x["items"] if i["kind"] == "component"}
+    theta = next(i["theta"] for i in x["items"] if i["kind"] == "configuration")
+    got = evaluator.measure(swarm.program(theta, components), swarm.FIRST_TEST, evaluator.TEST_SECONDS)
+    assert not isinstance(got, str), got
+    assert abs(got - x["tests"][0]["f"]).max() < 2e-5
+
+
 def test_the_tables():
     code, out = command("results/tables.py")
     assert code == 0 and "0.5466  ±0.0113" in out and "+0.0975  [+0.0735, +0.1215]" in out, out
@@ -187,6 +200,18 @@ def test_a_program_cannot_reach_the_optimum():
         text = f"import numpy as np\nclass A:\n    def __init__(self, budget, dim): pass\n    def __call__(self, func):\n        {line}\n"
         name, bad = evaluator.check_method(text)
         assert name is None and bad
+
+
+def test_without_repair():
+    """The answers without the algorithms that a repair made run, as the paper's runs without Repair received them."""
+    recording = ["--recording", os.path.join(ROOT, "recordings", "500.json.gz")]
+    a = ["--folder", "x", "--agents", "3", *recording]
+    whole, without = (
+        [x for x in swarm.read_recording(swarm.arguments(b)) if x["items"]]
+        for b in (a, [*a, "--without", "repair"])
+    )
+    repaired = [x for x in whole if x["number"] not in {y["number"] for y in without}]
+    assert 0 < len(without) < len(whole) and len(repaired) == len(whole) - len(without)
 
 
 def test_arguments():

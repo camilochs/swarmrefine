@@ -1,6 +1,7 @@
 name: test
 on:
   push:
+    paths-ignore: ["**.md"]
   workflow_dispatch:
 jobs:
   test:
@@ -23,11 +24,12 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: python -m swarmrefine.swarm --folder runs/trial --agents 4 --minutes 4 --calls 12 --recording recordings/520.json.gz --recording-scale 0.1
-      - run: tail -n 1 runs/trial/progress.jsonl; ls runs/trial
+      - run: python -m swarmrefine.swarm --folder runs/trial --agents 4 --minutes 4 --calls 10 --recording recordings/526.json.gz --recording-scale 0.2
+      - run: ls runs/trial; cat runs/trial/final_algorithm.py
       - run: python -m swarmrefine.check runs/trial
       - run: python -m swarmrefine.score runs/trial/final_algorithm.py --instances 60326-60328 --seeds 421
       - run: python results/tables.py
+      - run: python results/program.py systems SwarmRefine 520 72 > a.py && head -n 5 a.py && python -m swarmrefine.score a.py --instances 60326-60328 --seeds 421
 
   baselines: # they install and start; a whole run needs a model
     runs-on: ubuntu-latest

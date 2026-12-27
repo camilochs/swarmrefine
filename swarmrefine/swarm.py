@@ -1017,7 +1017,17 @@ def read_recording(a):
     if not a.recording:
         return []
     with gzip.open(a.recording, "rt") as f:
-        xs = json.load(f)[: a.calls]
+        recording = json.load(f)
+    if recording["dim"] != a.dim:
+        sys.exit(
+            f"{a.recording} was made in {recording['dim']} dimensions, so it needs --dim {recording['dim']}"
+        )
+    xs = recording["answers"][: a.calls]
+    if "repair" in a.without:
+        # the text that the model wrote for a component ends in .0, and the one that a repair made run in .1
+        for x in xs:
+            if any(i["kind"] == "component" and i["id"].endswith(".1") for i in x["items"]):
+                x["items"], x["tests"] = [], []
     for x in xs:
         for i in x["items"]:
             if i["kind"] == "configuration":  # JSON has no tuples
@@ -1130,6 +1140,7 @@ def judge(a):
             )
 
     expected = len(read_recording(a)) if a.recording else a.calls
+    shown = 0
     while (
         len(glob.glob(os.path.join(a.folder, "done", "????"))) < a.total
         and time.time() < start + 60 * a.minutes + 120
@@ -1171,6 +1182,13 @@ def judge(a):
             )
             with open(os.path.join(a.folder, "progress.jsonl"), "a") as h:
                 h.write(json.dumps(said) + "\n")
+            if said["minutes"] >= shown:
+                shown = int(said["minutes"]) + 1
+                print(
+                    f"minute {said['minutes']:.1f}: {said['calls']} of {expected} answers tested, {said['algorithms']} algorithms run,"
+                    f" {said['tests']} tests, highest estimated score {said['score']:.4f}",
+                    flush=True,
+                )
     top, est, more = best()
     if not top:
         return
@@ -1187,6 +1205,7 @@ def judge(a):
         board.configurations.update({i: common.configurations[i] for i in added})
         est.update({i: je[i] for i in added})
         top += added
+    print(f"final comparison of {len(top)} configurations", flush=True)
     order, seen = comparison(top)
     i = top[order[0]]
     save(i, "final_algorithm.py")
@@ -1285,6 +1304,7 @@ def arguments(argv=None):
     a.without = [p for p in a.without.split(",") if p]
     if not set(a.without) <= set(PIECES):
         sys.exit(f"--without: {', '.join(PIECES)}")
+    read_recording(a)  # it stops here if it was made in another dimension
     return a
 
 
@@ -1322,11 +1342,9 @@ def main():
         p.join()
     if a.judge:
         final = os.path.join(a.folder, "final_algorithm.py")
-        sys.exit(
-            None
-            if os.path.exists(final)
-            else "no algorithm of the model runs: see agent-*.jsonl in the folder of the run"
-        )
+        if not os.path.exists(final):
+            sys.exit("no algorithm of the model runs: see agent-*.jsonl in the folder of the run")
+        print(final)
 
 
 if __name__ == "__main__":
