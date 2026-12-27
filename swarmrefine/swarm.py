@@ -599,18 +599,25 @@ class Agent:
         q.update(json.loads(self.a.request))
         urls = self.a.url.split(",")
         url = urls[int(os.path.basename(slot)[4:]) % len(urls)]
+        address = url.rstrip("/").removesuffix("/v1") + "/v1/chat/completions"
         headers = {"Content-Type": "application/json"}
         if os.environ.get("SWARMREFINE_API_KEY"):
             headers["Authorization"] = "Bearer " + os.environ["SWARMREFINE_API_KEY"]
         t = time.time()
         try:
-            req = urllib.request.Request(url + "/v1/chat/completions", json.dumps(q).encode(), headers)
+            req = urllib.request.Request(address, json.dumps(q).encode(), headers)
             r = json.load(urllib.request.urlopen(req, timeout=max(30, self.end - time.time())))
             answer = r["choices"][0]["message"].get("content") or ""
         except Exception as e:
             os.remove(number)
             self.free(slot)
             self.log(event="call failed", error=repr(e)[:200])
+            if self.take_file(os.path.join(self.a.folder, "call-failed")):  # said once; the log has them all
+                print(
+                    f"a call to {address} failed and will be repeated: {e!r}"[:300],
+                    file=sys.stderr,
+                    flush=True,
+                )
             time.sleep(5)
             return None
         self.free(slot)
@@ -1275,7 +1282,7 @@ def arguments(argv=None):
     g.add_argument(
         "--url",
         default="http://127.0.0.1:8000",
-        help="address without /v1; several, with commas, share the calls",
+        help="address of the server; several, with commas, share the calls",
     )
     g.add_argument("--model", default="", help="name of the model in the server")
     g.add_argument("--max-tokens", type=int, default=16384, help="limit of an answer")
@@ -1324,7 +1331,9 @@ def arguments(argv=None):
         sys.exit("--model or --recording is needed")
     a.without = [p for p in a.without.split(",") if p]
     if not set(a.without) <= set(PIECES):
-        sys.exit(f"--without: {', '.join(PIECES)}")
+        sys.exit(f"--without takes {', '.join(PIECES)}, got {', '.join(a.without)}")
+    if a.recording and not os.path.exists(a.recording):
+        sys.exit(f"there is no file {a.recording}")
     if not a.moves or not set(a.moves.split(",")) <= {"difference", "crossover"}:
         sys.exit("--moves: difference, crossover")
     try:
@@ -1347,6 +1356,12 @@ def start(a):
         json.dump(dict(vars(a), recording_sha256=digest), f)
 
 
+def in_a_group(work, *args):
+    """An agent or the judge, at the head of a process group that holds the programs it runs, so that they stop together."""
+    os.setpgid(0, 0)
+    work(*args)
+
+
 def main():
     if any(os.environ.get(k) != v for k, v in FIXED.items()):
         # One thread for each agent, and the same hash() of a string in every process: a program that goes over a set of
@@ -1360,11 +1375,23 @@ def main():
     signal.pthread_sigmask(signal.SIG_UNBLOCK, [signal.SIGCHLD])
     a = arguments()
     start(a)
-    ps = [mp.Process(target=agent, args=(k, a)) for k in range(a.first, a.first + a.agents)]
+    ps = [mp.Process(target=in_a_group, args=(agent, k, a)) for k in range(a.first, a.first + a.agents)]
     if a.judge:
-        ps.append(mp.Process(target=judge, args=(a,)))
+        ps.append(mp.Process(target=in_a_group, args=(judge, a)))
     for p in ps:
         p.start()
+
+    def stop(*_):
+        for p in ps:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError:  # it has ended, or it is starting and has no group yet
+                p.kill()
+        sys.exit("stopped")
+
+    for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        if signal.getsignal(s) != signal.SIG_IGN:  # nohup ignores SIGHUP
+            signal.signal(s, stop)
     for p in ps:
         p.join()
     if a.judge:

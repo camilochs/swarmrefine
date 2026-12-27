@@ -284,7 +284,10 @@ def main():
         prog="python -m swarmrefine.check", description="Checks the record of a run."
     )
     ap.add_argument("folder", help="the folder given to swarmrefine.swarm")
-    c = Check(ap.parse_args().folder)
+    folder = ap.parse_args().folder
+    if not glob.glob(folder + "/config-*.json"):
+        sys.exit(f"{folder} holds no run")
+    c = Check(folder)
     broken = c.run()
     for k, v in c.seen.items():
         print(f"{v:6d}  {k}")

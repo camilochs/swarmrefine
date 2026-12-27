@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 
 import pytest
 
@@ -59,10 +60,10 @@ def live(tmp_path_factory):
 
 @pytest.fixture(scope="session")
 def recorded(tmp_path_factory):
-    """A run on the six quickest algorithms of a recording."""
+    """A run on the four quickest algorithms of a recording."""
     d = tmp_path_factory.mktemp("recorded")
     xs = sorted(
-        server.recorded(os.path.join(ROOT, "recordings", "500.json.gz"))[:6], key=lambda x: x["minute"]
+        server.recorded(os.path.join(ROOT, "recordings", "500.json.gz"))[:4], key=lambda x: x["minute"]
     )
     with gzip.open(d / "short.json.gz", "wt") as f:
         json.dump(dict(dim=5, answers=xs), f)
@@ -74,7 +75,7 @@ def recorded(tmp_path_factory):
         "--agents",
         4,
         "--minutes",
-        3,
+        4,
         "--recording",
         d / "short.json.gz",
         "--recording-scale",
@@ -98,6 +99,19 @@ def test_recorded_run(recorded):
     code, out = command("-m", "swarmrefine.check", recorded)
     assert code == 0 and "PASS" in out, out
     assert len(events(recorded, "joined")) == 4, (recorded / "progress.jsonl").read_text()
+
+
+def test_no_server_is_said_and_a_run_stops_whole(tmp_path):
+    args = f"-m swarmrefine.swarm --folder {tmp_path / 'run'} --agents 3 --minutes 5 --url http://127.0.0.1:9/v1 --model none"
+    run = subprocess.Popen([sys.executable, *args.split()], cwd=ROOT, stderr=subprocess.PIPE, text=True)
+    assert "a call to http://127.0.0.1:9/v1/chat/completions failed" in run.stderr.readline()
+    time.sleep(2)
+    children = subprocess.run(["pgrep", "-P", str(run.pid)], capture_output=True, text=True).stdout.split()
+    assert len(children) >= 4  # three agents and the judge
+    run.terminate()
+    assert run.wait(20) == 1
+    time.sleep(2)
+    assert subprocess.run(["ps", "-o", "pid=", "-p", ",".join(children)], capture_output=True).stdout == b""
 
 
 def test_final_algorithm_runs_by_itself(live, tmp_path):

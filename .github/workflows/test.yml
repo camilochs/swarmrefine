@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ["live or final", "recorded_run or checker", "score or again or tables or optimum or arguments or without"]
+        part: ["live or final", "recorded_run or checker", "score or again or tables or optimum or arguments or without or stops"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,7 +28,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: python -m swarmrefine.swarm --folder runs/trial --agents 4 --minutes 4 --calls 10 --recording recordings/526.json.gz --recording-scale 0.2
+      - run: python -m swarmrefine.swarm --folder runs/trial --agents 4 --minutes 6 --calls 10 --recording recordings/526.json.gz --recording-scale 0.8
       - run: |
           cd runs/trial && ls && python - <<'EOF'
           from final_algorithm import Assembled
@@ -43,6 +43,7 @@ jobs:
       - run: python -m swarmrefine.score runs/trial/final_algorithm.py --instances 60326-60328 --seeds 421
       - run: python results/tables.py
       - run: python results/program.py systems SwarmRefine 520 72 > a.py && head -n 5 a.py && python -m swarmrefine.score a.py --instances 60326-60328 --seeds 421
+      - run: python -c "from swarmrefine.evaluator import measure; print(measure(open('a.py').read(), 1000, 120))"  # AGENTS.md, Another task
 
   baselines: # they install and start; a whole run needs a model
     runs-on: ubuntu-latest
