@@ -1,0 +1,24 @@
+name: mixed functions
+on: {push: {branches: [mixed-functions]}}
+env: {OMP_NUM_THREADS: "1", OPENBLAS_NUM_THREADS: "1", MKL_NUM_THREADS: "1", PYTHONHASHSEED: "0"}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -r requirements.txt modcma==2.0.0 && python results/mixed.py check
+  score:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: {fail-fast: false, matrix: {part: [0, 1, 2, 3, 4, 5, 6, 7]}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -r requirements.txt modcma==2.0.0 && python results/mixed.py ${{ matrix.part }} 8 mixed-${{ matrix.part }}.jsonl
+      - uses: actions/upload-artifact@v4
+        with: {name: "mixed-${{ matrix.part }}", path: "mixed-*.jsonl"}
