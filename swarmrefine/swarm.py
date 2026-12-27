@@ -63,7 +63,7 @@ FIXED = dict(PYTHONHASHSEED="0", OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", 
 
 
 # ==================== the request to the model
-# To design algorithms for another task, change this text and the function `measure` of evaluator.py (see AGENTS.md).
+# To design algorithms for another task, change this text and the other places that AGENTS.md lists.
 TASK = f"""You are a highly skilled computer scientist in the field of natural computing. Your task is to design novel metaheuristic algorithms to solve black box optimization problems.
 The algorithm is evaluated on the BBOB test suite of 24 noiseless functions, functions f1 to f24, in dimension {{dim}}, with a budget of 10000 function evaluations per run. Each function has a search space between -5.0 (lower bound) and 5.0 (upper bound) in every coordinate. The score of a run is the area over its convergence curve (AOCC): it is higher the sooner the best value found gets close to the optimum, up to a precision of 1e-8. 1.0 is the best.
 
@@ -597,6 +597,7 @@ class Agent:
             max_tokens=self.a.max_tokens,
         )
         q.update(json.loads(self.a.request))
+        q = {k: v for k, v in q.items() if v is not None}
         urls = self.a.url.split(",")
         url = urls[int(os.path.basename(slot)[4:]) % len(urls)]
         address = url.rstrip("/").removesuffix("/v1") + "/v1/chat/completions"
@@ -1385,7 +1386,7 @@ def main():
         for p in ps:
             try:
                 os.killpg(p.pid, signal.SIGKILL)
-            except ProcessLookupError:  # it has ended, or it is starting and has no group yet
+            except (ProcessLookupError, PermissionError):  # it has ended, or it is starting and has no group yet
                 p.kill()
         sys.exit("stopped")
 
