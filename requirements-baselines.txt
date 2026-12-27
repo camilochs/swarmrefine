@@ -1,0 +1,11 @@
+# LLaMEA, LLaMEA-HPO and the tuned CMA-ES, in an environment of their own, with the versions of the paper's runs.
+# The baselines also need a checkout of LLaMEA at the same commit on PYTHONPATH, for its `misc` package.
+llamea @ git+https://github.com/XAI-liacs/LLaMEA@ad55d36007b7dff74194d0e05328df84aa471108
+numpy==2.5.5
+scipy==1.18.1
+ioh==0.4.2
+openai==3.74.1
+smac==2.4.1
+ConfigSpace==1.2.2
+scikit-learn==1.9.1
+modcma==2.0.0

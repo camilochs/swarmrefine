@@ -15,7 +15,7 @@ Compare  A second sequential halving, on instances that no agent used, selects t
 
 What a run leaves in its folder:
 
-final_algorithm.py   the result: one file with a class, Algorithm(budget, dim), that is called with the function to minimize
+final_algorithm.py   the result: one file with a class, Assembled(budget, dim), that is called with the function to minimize
 final.json           the configurations of the final comparison, their tests, and which one won
 best_algorithm.py    the best one so far, by its estimate; progress.jsonl has a line about it every few seconds
 config.json          the arguments of the run
@@ -56,9 +56,7 @@ PIECES = ("join", "choose", "change", "pooling", "repair")
 # Instances begin at these numbers: the first test of an algorithm, the two sequential halvings, the tests that accept a
 # configuration. The three ranges do not meet, so what selects the result was not used to refine it.
 FIRST_TEST, COMPARISONS, CHANGES = 200, 600, 1000
-LAST_CALL = (
-    6 / 7
-)  # with another --recording-share, answers asked for after this part of the time are left out
+LAST_CALL = 6 / 7  # with another --recording-share, what is asked for after this part of the time is left out
 FIXED = dict(PYTHONHASHSEED="0", OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
 
 
@@ -1019,7 +1017,7 @@ def read_recording(a):
     if not a.recording:
         return []
     with gzip.open(a.recording, "rt") as f:
-        xs = json.load(f)
+        xs = json.load(f)[: a.calls]
     for x in xs:
         for i in x["items"]:
             if i["kind"] == "configuration":  # JSON has no tuples
@@ -1223,7 +1221,9 @@ def arguments(argv=None):
     ap.add_argument(
         "--agents", type=int, required=True, help="processes of the swarm, one for each core; 3 or more"
     )
-    ap.add_argument("--calls", type=int, default=100, help="calls to the model")
+    ap.add_argument(
+        "--calls", type=int, default=100, help="calls to the model, or answers taken from the recording"
+    )
     ap.add_argument(
         "--minutes", type=float, default=39, help="time of the search; the final comparison comes after it"
     )
@@ -1292,6 +1292,8 @@ def start(a):
     """The folder of the run, with its arguments, which check.py reads."""
     os.environ["SWARMREFINE_DIM"] = str(a.dim)
     os.makedirs(a.folder, exist_ok=True)
+    if os.path.exists(os.path.join(a.folder, f"config-{a.first}.json")):
+        sys.exit(f"{a.folder} holds another run")
     a.begun = time.time()
     digest = hashlib.sha256(open(a.recording, "rb").read()).hexdigest() if a.recording else ""
     with open(os.path.join(a.folder, f"config-{a.first}.json"), "w") as f:
@@ -1307,9 +1309,8 @@ def main():
             [sys.executable, "-m", "swarmrefine.swarm", *sys.argv[1:]],
             {**os.environ, **FIXED},
         )
-    signal.pthread_sigmask(
-        signal.SIG_UNBLOCK, [signal.SIGCHLD]
-    )  # under srun it starts blocked, and a pool would not close
+    # under srun it starts blocked, and a pool would not close
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, [signal.SIGCHLD])
     a = arguments()
     start(a)
     ps = [mp.Process(target=agent, args=(k, a)) for k in range(a.first, a.first + a.agents)]

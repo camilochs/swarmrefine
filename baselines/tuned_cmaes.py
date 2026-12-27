@@ -5,11 +5,11 @@ https://github.com/XAI-liacs/LLaMEA, is the version used in the other baselines)
 mirrored sampling, CSA step-size adaptation, lambda 20, mu 10. Ours: this wrapper as a class with the same
 interface as a generated program, on the package modcma 2.0.0.
 
-Run it on the 24 BBOB functions in 5 dimensions (from this folder, instances 1-3, seeds 0-2):
+Run it on the 24 BBOB functions in 5 dimensions (from this folder, on the instances and seeds of the paper):
   PYTHONHASHSEED=0 PYTHONPATH=/path/to/LLaMEA python -c "import pathlib, bbob_eval as b; \
-    print(b.evaluate_code(pathlib.Path('tuned_cmaes.py').read_text(), 'CMABest', allowed=('numpy', 'modcma'))[0].mean())"
-It prints the mean AOCC and writes nothing. The paper scores it on the same instances and seeds as the final
-programs of the other systems, which are not the defaults of this command."""
+    print(b.evaluate_code(pathlib.Path('tuned_cmaes.py').read_text(), 'CMABest', iids=range(60326, 60351), \
+    seeds=range(421, 424), allowed=('numpy', 'modcma'))[0].mean())"
+It prints the mean AOCC and writes nothing."""
 
 import numpy as np
 import modcma

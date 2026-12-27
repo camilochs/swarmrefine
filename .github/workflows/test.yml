@@ -13,3 +13,37 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest tests -v --durations=0
+
+  readme: # the commands of README.md, as they are written there
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m swarmrefine.swarm --folder runs/trial --agents 4 --minutes 4 --calls 12 --recording recordings/520.json.gz --recording-scale 0.1
+      - run: tail -n 1 runs/trial/progress.jsonl; ls runs/trial
+      - run: python -m swarmrefine.check runs/trial
+      - run: python -m swarmrefine.score runs/trial/final_algorithm.py --instances 60326-60328 --seeds 421
+      - run: python results/tables.py
+
+  baselines: # they install and start; a whole run needs a model
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONHASHSEED: "0"
+      PYTHONPATH: /tmp/LLaMEA
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: git clone https://github.com/XAI-liacs/LLaMEA /tmp/LLaMEA && git -C /tmp/LLaMEA checkout ad55d36007b7dff74194d0e05328df84aa471108
+      - run: pip install -r requirements-baselines.txt
+      - run: python run_llamea.py --help && python run_llamea_hpo.py --help
+        working-directory: baselines
+      - run: |
+          python -c "import pathlib, bbob_eval as b; print(b.evaluate_code(pathlib.Path('tuned_cmaes.py').read_text(), 'CMABest', iids=[60326], seeds=[421], allowed=('numpy', 'modcma'))[0].mean())"
+        working-directory: baselines

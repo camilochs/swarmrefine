@@ -716,6 +716,8 @@ def main():
     a.out = os.path.abspath(a.out)
     os.makedirs(a.out, exist_ok=True)
     os.chdir(a.out)
+    for f in ("evals.jsonl", "answers.jsonl"):  # both are read when the run goes on and when it ends
+        open(f, "a").close()
     np.random.seed(a.run)
     random.seed(a.run)
     budget = 10000  # evaluations a run, as in the LLaMEA paper

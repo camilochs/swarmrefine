@@ -16,7 +16,6 @@ Run one run (the settings of the paper, 5 dimensions; seeds 540 to 559, one comm
     python run_llamea.py --port 8000 --run 540 --budget 100 --workers 16 --timeout 300 \
     --model qwen3-coder-next --out runs/llamea-run540 --resume
 PYTHONPATH points to a checkout of LLaMEA at that commit: bbob_eval.py imports its `misc` package.
-The defaults of --budget, --workers and --timeout are not the paper's, so pass them.
 Under Slurm's srun, put unblock.py before this file.
 
 Writes into --out: config.json (settings), llm_calls.jsonl (one line per call), evals.jsonl (one line per
@@ -168,12 +167,12 @@ def main():
     ap.add_argument("--host", default="127.0.0.1", help="machine of the model server")
     ap.add_argument("--run", type=int, required=True)
     ap.add_argument(
-        "--budget", type=int, default=30, help="programs generated and evaluated (LLaMEA's budget)"
+        "--budget", type=int, default=100, help="programs generated and evaluated (LLaMEA's budget)"
     )
     ap.add_argument("--parents", type=int, default=1)
     ap.add_argument("--offspring", type=int, default=1)
-    ap.add_argument("--workers", type=int, default=4)
-    ap.add_argument("--timeout", type=int, default=1200)
+    ap.add_argument("--workers", type=int, default=16)
+    ap.add_argument("--timeout", type=int, default=300)
     ap.add_argument("--model", default="qwen3-coder-next")
     ap.add_argument("--out", required=True)
     ap.add_argument(
