@@ -18,12 +18,12 @@ A language model writes optimization algorithms, and a swarm of agents, small pr
   <img src="images/numbers.svg" width="100%" alt="The agents add 17 % to the mean score of the same answers of the model, with 72 agents and 100 calls. 20 of 20 runs end higher than the same answers without the agents. 293 algorithms that did not run were repaired by the agents in those 20 runs. No call to the model to refine an algorithm.">
 </p>
 
-## Every call, a new algorithm
+## Two ways to use 100 calls
 
 If you have asked a language model for an optimization algorithm, you know the loop. The code reads an attribute that nobody set, so you paste the error and ask again. Then it runs, and its constants are 0.5, 0.9 and 50, and nothing tells you whether those values are good for your problem. You ask for something better, three things change at once, and you cannot tell which one helped. Every turn costs a call. I wanted to pay for the algorithm once and leave the rest to the cores of the machine.
 
 <p align="center">
-  <img src="images/calls.svg" width="100%" alt="100 calls give 100 algorithms. The agents go where the scores promise more, and no change costs a call.">
+  <img src="images/calls.svg" width="100%" alt="With 100 calls, LLaMEA writes a first algorithm and 99 changes of the best so far. SwarmRefine writes 100 algorithms, and the agents search their parameters without another call.">
 </p>
 
 ## Try it without a model
@@ -141,10 +141,10 @@ The method has five principles, and the pieces that carry them out are in [`swar
 On the 24 functions, in 5 dimensions, with 72 agents and 100 calls, the final algorithms score 17 % higher than the same answers of the model without the agents, and they score higher in each of the 20 runs. A small machine is enough to start, because the swarm works with 3 agents too. With more agents a good score comes sooner, and the final score also rises, mainly up to 18.
 
 <p align="center">
-  <img src="images/scores.svg" width="100%" alt="The final score of every run in 5 dimensions with 72, 5 and 3 agents and with the model alone, with the mean of each one and its interval.">
+  <img src="images/scores.svg" width="100%" alt="The final score of every run in 5 dimensions for SwarmRefine with 72, 5 and 3 agents, the model alone, LLaMEA-HPO and LLaMEA, with the mean of each one and its interval.">
 </p>
 
-<sub>Each sphere is the final algorithm of one run. The line is the mean and the band its 95 % interval.</sub>
+<sub>Each sphere is the final algorithm of one run. The line is the mean and the band its 95 % interval. Every system uses the same model and 100 calls. [LLaMEA](https://github.com/XAI-liacs/LLaMEA) asks the model to change its best algorithm at every step, and LLaMEA-HPO also tunes each new one.</sub>
 
 The scores of every program on every function are in `results/scores.csv`, and one command computes the numbers of the paper from them:
 
@@ -165,7 +165,7 @@ Table 3. Final score in 5 dimensions, half of its interval, and lowest run
   Tuned CMA-ES                                   0.6483
 ```
 
-[LLaMEA](https://github.com/XAI-liacs/LLaMEA) and LLaMEA-HPO ran with the same model and the same number of calls. The tuned CMA-ES is a reference that people designed. The rest of the output has the tests, the other dimensions, and what each piece of the swarm adds.
+The tuned CMA-ES is a reference that people designed. The rest of the output has the tests, the other dimensions, and what each piece of the swarm adds.
 
 The programs are here too. This takes the final algorithm of one of the runs and scores it on three instances:
 
