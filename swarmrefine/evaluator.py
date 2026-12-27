@@ -62,7 +62,8 @@ class Assembled:
         self.budget, self.dim = budget, dim
 
     def __call__(self, func):
-        """The program until the budget is spent: it is started again when it returns or raises, unless that start evaluated nothing."""
+        """The lowest value found, whose point is left in self.x. The program runs until the budget is spent: it is started again
+        when it returns or raises, unless that start evaluated nothing."""
         left, used, best = self.budget, 0, float("inf")
 
         def evaluate(x):
@@ -73,7 +74,7 @@ class Assembled:
             y = float(func(x))
             used += 1
             if y < best:
-                best = y
+                best, self.x = y, x.copy()
             return y
         try:
             while left > 0:
@@ -91,11 +92,12 @@ class Assembled:
 
 
 def normalise(code):
-    """Two mechanical rewrites, the same for every program: a bare `except:` would swallow the signal that stops a method,
-    and an unseeded generator would make its runs impossible to repeat."""
+    """Three mechanical rewrites, the same for every program: a bare `except:` would swallow the signal that stops a method, an
+    unseeded generator would make its runs impossible to repeat, and so would a new array that holds what the memory had."""
     code = re.sub(r"\bexcept\s*:", "except Exception:", code)
     for name, ours in (("default_rng", "_rng"), ("RandomState", "_rstate")):
         code = re.sub(rf"(?:\b(?:np|numpy)\.random\.)?\b{name}\s*\(", ours + "(", code)
+    code = re.sub(r"\b(np|numpy)\.empty(_like)?(?=\()(?!\([^\n]*\bobject\b)", r"\1.zeros\2", code)
     return re.sub(r"\brandom\.Random\s*\(", "_pyrandom(", code)
 
 

@@ -74,11 +74,11 @@ def recorded(tmp_path_factory):
         "--agents",
         4,
         "--minutes",
-        1.5,
+        3,
         "--recording",
         d / "short.json.gz",
         "--recording-scale",
-        0.05,
+        0.01,
     )
     assert code == 0, out
     return d / "run"
@@ -87,10 +87,11 @@ def recorded(tmp_path_factory):
 def test_live_run(live):
     code, out = command("-m", "swarmrefine.check", live)
     assert code == 0 and "PASS" in out, out
-    assert len(events(live, "call")) == 8
+    assert len(events(live, "call")) == 8 and len(events(live, "call failed")) == 1
     assert events(live, "repaired") and events(live, "algorithm failed")
     assert len(events(live, "joined")) == 4
-    assert "class Assembled" in (live / "final_algorithm.py").read_text()
+    for name in ("final_algorithm.py", "best_algorithm.py"):
+        assert "class Assembled" in (live / name).read_text()
 
 
 def test_recorded_run(recorded):
@@ -101,9 +102,14 @@ def test_recorded_run(recorded):
 
 def test_final_algorithm_runs_by_itself(live, tmp_path):
     shutil.copy(live / "final_algorithm.py", tmp_path / "final_algorithm.py")
-    use = "from final_algorithm import Assembled; print(Assembled(budget=2000, dim=5)(lambda x: float(((x - 1) ** 2).sum())))"
+    use = (
+        "from final_algorithm import Assembled; f = lambda x: float(((x - 1) ** 2).sum()); "
+        "a = Assembled(budget=2000, dim=5); y = a(f); print(y, f(a.x))"
+    )
     r = subprocess.run([sys.executable, "-c", use], cwd=tmp_path, capture_output=True, text=True)
-    assert r.returncode == 0 and float(r.stdout) < 1, r.stdout + r.stderr
+    assert r.returncode == 0, r.stderr
+    y, again = map(float, r.stdout.split())
+    assert y == again < 1
 
 
 def spoil(run, tmp_path, change):
@@ -147,6 +153,17 @@ def call(lines):
 def test_the_checker_finds_a_changed_record(recorded, tmp_path, change, rule):
     code, out = spoil(recorded, tmp_path, change)
     assert code == 1 and rule in out, out
+
+
+def test_the_checker_finds_another_winner(recorded, tmp_path):
+    folder = tmp_path / "copy"
+    shutil.copytree(recorded, folder)
+    x = json.loads((folder / "final.json").read_text())
+    x["order"][:2] = x["order"][1::-1]
+    x["id"] = x["ids"][x["order"][0]]
+    (folder / "final.json").write_text(json.dumps(x))
+    code, out = command("-m", "swarmrefine.check", folder)
+    assert code == 1 and "the order follows from the tests" in out, out
 
 
 def test_a_score_of_the_paper(tmp_path):

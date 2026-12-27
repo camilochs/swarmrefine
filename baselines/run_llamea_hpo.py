@@ -64,6 +64,9 @@ DIFFERENCES from the authors' code, and whom each favours
   16 After tuning, the program runs as class Assembled (its own class with the best values as defaults), so an
      error from the final runs names Assembled where the authors' code names the program's class. Favours
      neither as far as we know.
+  17 bbob_eval.py fills with zeros the arrays that a program creates without values. Our runs of LLaMEA-HPO
+     were made before it did, so here it does not (EMPTY_ARRAYS=keep): 43 of their 1,000 programs create such
+     arrays. The final scoring fills them for every system. Unknown whom it favours.
 As in the authors' code: SMAC may end its asking (StopIteration) before --trials trials.
 
 The paper's published code against today's example, which is followed here
@@ -112,6 +115,8 @@ import numpy as np
 import openai
 from ConfigSpace import ConfigurationSpace
 from llamea import LLaMEA
+
+os.environ["EMPTY_ARRAYS"] = "keep"  # difference 17; the processes of the evaluator read it
 
 import bbob_eval as B
 from run_llamea import LoggedLLM, append

@@ -4,16 +4,20 @@ on:
     paths-ignore: ["**.md"]
   workflow_dispatch:
 jobs:
-  test:
+  test: # the tests in three parts, side by side
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["live or final", "recorded_run or checker", "score or again or tables or optimum or arguments or without"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt pytest
-      - run: python -m pytest tests -v --durations=0
+      - run: python -m pytest tests -v --durations=5 -k "${{ matrix.part }}"
 
   readme: # the commands of README.md, as they are written there
     runs-on: ubuntu-latest
@@ -25,7 +29,16 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: python -m swarmrefine.swarm --folder runs/trial --agents 4 --minutes 4 --calls 10 --recording recordings/526.json.gz --recording-scale 0.2
-      - run: ls runs/trial; cat runs/trial/final_algorithm.py
+      - run: |
+          cd runs/trial && ls && python - <<'EOF'
+          from final_algorithm import Assembled
+
+          def rosenbrock(x):
+              return float(sum(100 * (x[1:] - x[:-1] ** 2) ** 2 + (1 - x[:-1]) ** 2))
+
+          algorithm = Assembled(budget=10000, dim=5)
+          print(algorithm(rosenbrock), algorithm.x)
+          EOF
       - run: python -m swarmrefine.check runs/trial
       - run: python -m swarmrefine.score runs/trial/final_algorithm.py --instances 60326-60328 --seeds 421
       - run: python results/tables.py

@@ -137,7 +137,10 @@ def _where(f, *a, **k):  # a ufunc with where= and no out= leaves the other plac
 
 
 def execute(text, space):
-    """exec(text, space) with zeros in the new arrays; the lines keep their numbers."""
+    """exec(text, space) with zeros in the new arrays, unless EMPTY_ARRAYS is "keep"; the lines keep their numbers."""
+    if os.environ.get("EMPTY_ARRAYS") == "keep":
+        exec(compile(text, "<string>", "exec"), space)
+        return
     tree = ast.parse(text)
     space["_where"] = _where
     exec(compile(ast.fix_missing_locations(_Zeros(tree).visit(tree)), "<string>", "exec"), space)

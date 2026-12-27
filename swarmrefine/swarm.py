@@ -17,8 +17,9 @@ What a run leaves in its folder:
 
 final_algorithm.py   the result: one file with a class, Assembled(budget, dim), that is called with the function to minimize
 final.json           the configurations of the final comparison, their tests, and which one won
-best_algorithm.py    the best one so far, by its estimate; progress.jsonl has a line about it every few seconds
-config.json          the arguments of the run
+best_algorithm.py    the one with the highest estimate so far; when the run ends, what it would return without Compare
+progress.jsonl       a line about that one every few seconds
+config-0.json        the arguments of the run
 ledger/              the record: one line for each test, change, decision and call
 board/               the components, algorithms and configurations, a file for each
 common/              the ledger and the board of the agents once they have joined
@@ -54,8 +55,9 @@ from .evaluator import MODULES, TEST_SECONDS, assemble, measure, normalise, para
 
 PIECES = ("join", "choose", "change", "pooling", "repair")
 # Instances begin at these numbers: the first test of an algorithm, the two sequential halvings, the tests that accept a
-# configuration. The three ranges do not meet, so what selects the result was not used to refine it.
-FIRST_TEST, COMPARISONS, CHANGES = 200, 600, 1000
+# configuration. What selects the result was not used to refine it: a selection that needs more than 400 instances takes
+# the others from FAR on.
+FIRST_TEST, COMPARISONS, CHANGES, FAR = 200, 600, 1000, 300_000
 LAST_CALL = 6 / 7  # with another --recording-share, what is asked for after this part of the time is left out
 FIXED = dict(PYTHONHASHSEED="0", OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
 
@@ -78,8 +80,9 @@ REQUEST = "Design a complete algorithm that is strong on many kinds of functions
 
 
 # ==================== the program around the components
-# Memory counts the evaluations itself, and an algorithm that returns starts again with the evaluations it has left, unless
-# it spent none.
+# Memory counts the evaluations itself, and an algorithm that returns starts again with the evaluations it has left. When a
+# start spends none, the evaluator starts the whole program again: s.budget reads as at the beginning, but only what is left
+# can be spent. It ends when the budget is spent, or when the program spends none from its first start.
 FRAME = '''import math
 import random
 import numpy as np
@@ -237,7 +240,8 @@ MISSING_VALUES = ("0", "1", "None", "[]", "{}", "s.dim", "s.budget", "s.best", "
 
 
 def locate(program, error):
-    """(component, line of its code) that an error names in the assembled program, or None."""
+    """(component, line of its code) that an error names in the assembled program, or None. An error inside `s.f`, as with a point
+    of another size, names a line of the frame: no statement of the algorithm is found, and it is discarded."""
     n = re.findall(r"\(line (\d+)\)", error)
     if not n:
         return None
@@ -585,7 +589,7 @@ class Agent:
             pass
 
     def ask(self, prompt, number, slot):
-        """[(description, code)], one for each block of code in the answer. A call that fails goes back to the swarm."""
+        """[(description, code)], one for each block of code in the answer. A call that fails goes back to the swarm: None."""
         q = dict(
             model=self.a.model,
             messages=[dict(role="user", content=prompt)],
@@ -608,7 +612,7 @@ class Agent:
             self.free(slot)
             self.log(event="call failed", error=repr(e)[:200])
             time.sleep(5)
-            return []
+            return None
         self.free(slot)
         self.log(
             event="call",
@@ -631,7 +635,7 @@ class Agent:
         t = time.time()
         algorithm = "k" + os.path.basename(number)
         answers = self.ask(TASK.replace("{dim}", str(self.a.dim)) + "\n\n" + REQUEST, number, slot)
-        if not os.path.exists(number):  # it failed and went back to the swarm
+        if answers is None:
             return
         spent = time.time() - t
         score = None
@@ -1049,7 +1053,7 @@ def read_recording(a):
 # ==================== the two selections, Compare among them
 def comparison_test(x):
     code, j = x
-    return measure(code, COMPARISONS + j, TEST_SECONDS)
+    return measure(code, COMPARISONS + j if COMPARISONS + j < CHANGES else FAR + j, TEST_SECONDS)
 
 
 def sequential_halving(pool, codes):
@@ -1112,8 +1116,8 @@ def judge(a):
     mark = math.inf
     selected = os.path.join(a.folder, "selected.json")
 
-    def save(i, name):
-        code = assemble(program(board.configurations[i]["theta"], board.components), "Algorithm")
+    def save(configuration, name):
+        code = assemble(program(configuration["theta"], board.components), "Algorithm")
         write(os.path.join(a.folder, name), code.encode())
 
     def best():
@@ -1138,6 +1142,21 @@ def judge(a):
             return sequential_halving(
                 pool, [program(board.configurations[i]["theta"], board.components) for i in ids]
             )
+
+    together = []  # the board and the record that the agents share once they have joined
+
+    def highest(top, est):
+        """The configuration that SwarmRefine returns without Compare, and its estimate: the highest one of the common record or,
+        while there is none, of what the agents have apart."""
+        folder = os.path.join(a.folder, "common")
+        if not together and os.path.isdir(os.path.join(folder, "board")):
+            together[:] = Board(os.path.join(folder, "board")), Record(os.path.join(folder, "ledger"), 9999)
+            together[0].components = board.components
+        shared = estimates(together[0].read(), together[1].read()) if together else {}
+        if not shared:
+            return board.configurations[top[0]], est[top[0]]
+        i = max(shared, key=lambda i: shared[i][0])
+        return together[0].configurations[i], shared[i]
 
     expected = len(read_recording(a)) if a.recording else a.calls
     shown = 0
@@ -1168,16 +1187,17 @@ def judge(a):
             )
             write(selected, json.dumps(said).encode())
         if top:
-            save(top[0], "best_algorithm.py")
+            x, (m, v) = highest(top, est)
+            save(x, "best_algorithm.py")
+            records = [rec] + together[1:]
             said = dict(
                 minutes=round((time.time() - start) / 60, 2),
-                score=round(est[top[0]][0], 4),
-                error=round(math.sqrt(est[top[0]][1]), 4),
-                algorithm=board.configurations[top[0]]["algorithm"],
+                score=round(m, 4),
+                error=round(math.sqrt(v), 4),
+                algorithm=x["algorithm"],
                 algorithms=len(top),
-                accepted=len(est) - len(top),
-                changes=len(rec.decided),
-                tests=rec.total,
+                changes=sum(len(r.decided) for r in records),
+                tests=sum(r.total for r in records),
                 calls=len(rec.calls),
             )
             with open(os.path.join(a.folder, "progress.jsonl"), "a") as h:
@@ -1192,6 +1212,7 @@ def judge(a):
     top, est, more = best()
     if not top:
         return
+    save(highest(top, est)[0], "best_algorithm.py")
     # Compare: the best configuration of each algorithm, as many others with the highest estimates, and up to as many as all
     # these from the common record
     top += more[: len(top)]
@@ -1208,8 +1229,8 @@ def judge(a):
     print(f"final comparison of {len(top)} configurations", flush=True)
     order, seen = comparison(top)
     i = top[order[0]]
-    save(i, "final_algorithm.py")
     x = board.configurations[i]
+    save(x, "final_algorithm.py")
     said = dict(
         id=i,
         algorithm=x["algorithm"],
@@ -1304,6 +1325,12 @@ def arguments(argv=None):
     a.without = [p for p in a.without.split(",") if p]
     if not set(a.without) <= set(PIECES):
         sys.exit(f"--without: {', '.join(PIECES)}")
+    if not a.moves or not set(a.moves.split(",")) <= {"difference", "crossover"}:
+        sys.exit("--moves: difference, crossover")
+    try:
+        dict(**json.loads(a.request))
+    except (TypeError, ValueError):
+        sys.exit(f"--request is not a JSON object: {a.request}")
     read_recording(a)  # it stops here if it was made in another dimension
     return a
 

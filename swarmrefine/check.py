@@ -27,6 +27,17 @@ def plain(theta):
     return {p: (c, None if x is None else tuple(x)) for p, (c, x) in theta.items()}
 
 
+def halving(tests):
+    """The order of a sequential halving, from the scores that each configuration got: in every round, the half with the highest
+    means over the tests made so far goes on."""
+    left, order, n = list(range(len(tests))), [], 1
+    while len(left) > 1:
+        left.sort(key=lambda k: -np.mean(tests[k][:n]))
+        keep = (len(left) + 1) // 2
+        left, order, n = left[:keep], left[keep:] + order, 2 * n
+    return left + order
+
+
 class Check:
     def __init__(self, folder):
         self.folder = folder
@@ -243,13 +254,7 @@ class Check:
             "final_algorithm.py is that configuration",
             assemble(program(known[y["id"]]["theta"], self.components), "Algorithm") == code,
         )
-        most = max(map(len, tests))
-        best = np.mean(tests[order[0]])
-        last = [np.mean(t) for t in tests if len(t) == most]
-        self.rule(
-            "it has the highest mean of the last round",
-            len(tests[order[0]]) == most and best >= max(last) - 1e-12,
-        )
+        self.rule("the order follows from the tests", order == halving(tests))
         self.common.components = self.components
         apart = estimates(self.board, Record(self.folder + "/ledger", 9999).read())
         common = (

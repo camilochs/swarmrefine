@@ -3,7 +3,8 @@
     python tests/server.py 8000 recordings/520.json.gz
 
 It takes some seconds for each answer, as a model does, because a repair may last as long as the answer took. Of every four
-answers, one is an algorithm with an attribute that nobody sets, which Repair can fix, and one is not code."""
+answers, one is an algorithm with an attribute that nobody sets, which Repair can fix, and one is not code. The third request
+fails, as when a server is busy."""
 
 import gzip
 import http.server
@@ -33,6 +34,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.rfile.read(int(self.headers["Content-Length"]))
         time.sleep(self.server.seconds)
         with self.server.lock:
+            self.server.asked += 1
+            if self.server.asked == 3:
+                self.send_error(503)
+                return
             k = self.server.given
             self.server.given += 1
         answer = self.server.texts[k % len(self.server.texts)]
@@ -54,7 +59,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 def serve(port, path, seconds=20):
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.texts = [text(x) for x in recorded(path)]
-    server.seconds, server.given, server.lock = seconds, 0, threading.Lock()
+    server.seconds, server.asked, server.given, server.lock = seconds, 0, 0, threading.Lock()
     return server
 
 
