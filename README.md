@@ -146,7 +146,7 @@ On the 24 functions, in 5 dimensions, with 72 agents and 100 calls, the final al
 
 <sub>Each sphere is the final algorithm of one run. The line is the mean and the band its 95 % interval. Every system uses the same model and 100 calls. [LLaMEA](https://github.com/XAI-liacs/LLaMEA) asks the model to change its best algorithm at every step, and LLaMEA-HPO also tunes each new one.</sub>
 
-The scores of every program on every function are in `results/scores.csv`, and one command computes the numbers of the paper from them:
+The scores of every program on every function are in `results/scores.csv`, those on 100 combinations of the functions are in `results/scores-combined.csv`, and one command computes the numbers of the paper from them:
 
 ```bash
 python results/tables.py

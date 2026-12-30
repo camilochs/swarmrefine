@@ -223,7 +223,7 @@ def test_a_recorded_test_again(recording):
 
 def test_the_tables():
     code, out = command("results/tables.py")
-    assert code == 0 and "0.5466  ±0.0113" in out and "+0.0975  [+0.0735, +0.1215]" in out, out
+    assert code == 0 and "0.5466  ±0.0113" in out and "+0.0975  [+0.0735, +0.1215]" in out and "+0.0931  [+0.0472, +0.1390]" in out, out
 
 
 def test_a_program_cannot_reach_the_optimum():

@@ -89,7 +89,7 @@ Then make a short run, with 3 agents, 6 calls and 5 minutes, and check it with `
 
 ## The paper's numbers
 
-`python results/tables.py` computes them from `results/scores.csv`, which has the 24 scores of each program (three seconds). `python results/program.py systems SwarmRefine 520 72 > a.py` writes one of those programs, and `swarmrefine.score` scores it again on the instances and seeds of its row.
+`python results/tables.py` computes them from `results/scores.csv`, which has the 24 scores of each program, and `results/scores-combined.csv`, which has the scores of the final algorithms on 100 combinations of the functions (three seconds). `results/mixed.py` makes the second file's scores again, and needs `modcma==2.0.0` for the tuned CMA-ES. `python results/program.py systems SwarmRefine 520 72 > a.py` writes one of those programs, and `swarmrefine.score` scores it again on the instances and seeds of its row.
 
 Every run used `--minutes 39 --calls 100` and 10,000 evaluations for each run of an algorithm. A recording is the file `recordings/N.json.gz`, where N is the column `run` of the scores, with the answers of the model and the minute at which each one came. What changes:
 

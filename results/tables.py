@@ -1,4 +1,4 @@
-"""The numbers of the paper's tables and figures, computed from scores.csv.
+"""The numbers of the paper's tables and figures, computed from scores.csv and scores-combined.csv.
 
     python results/tables.py
 
@@ -119,6 +119,22 @@ def systems():
         show(k, r, corrected[k])
 
 
+def combined():
+    print("Table 3, column Combined. Final score on 100 combinations of the functions, in 5 dimensions")
+    scores = {}
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "scores-combined.csv")) as f:
+        for r in csv.DictReader(f):
+            mean = float(np.mean([float(r[f"c{k}"]) for k in range(100, 200)]))
+            scores.setdefault((r["system"], r["agents"]), {})[int(r["run"] or 0)] = mean
+    for (system, agents), x in sorted(scores.items(), key=lambda s: -np.mean(list(s[1].values()))):
+        name = f"{system}, {agents} agents" if system == SWARM else system
+        print(f"  {name:46s} {np.mean(list(x.values())):.4f}  {len(x)} runs")
+    ours = scores[SWARM, "72"]
+    show("72 agents - LLaMEA", unpaired(ours, scores[LLAMEA, ""]))
+    show("72 agents - LLaMEA-HPO", unpaired(ours, scores[HPO, ""]))
+    show("72 agents - Model alone", paired(ours, scores[ALONE, "72"]))
+
+
 def dimensions():
     print("Table 4. Scores in 10 and 20 dimensions")
     for d in (10, 20):
@@ -135,7 +151,7 @@ def dimensions():
 
 
 def pieces():
-    print("Figure 3. SwarmRefine minus SwarmRefine without a piece, on the same recorded answers")
+    print("Figure 5. SwarmRefine minus SwarmRefine without a piece, on the same recorded answers")
     whole = get("pieces", SWARM, 72)
     for piece in ("Change", "Choose", "Join", "Compare", "Repair"):
         # without Change the agents have nothing to join, so its difference is taken from SwarmRefine without Join
@@ -148,7 +164,7 @@ def pieces():
 
 
 def agents():
-    print("Figure 4. Score by number of agents, with and without Join")
+    print("Figure 6. Score by number of agents, with and without Join")
     sizes = (3, 5, 9, 18, 36, 72)
     for system in (SWARM, f"{SWARM} without Join"):
         print(
@@ -166,7 +182,7 @@ def agents():
 
 
 def calls():
-    print("Figure 5 and Table 3. Score after 10, 25, 50, 75 and 100 calls (SwarmRefine without Join)")
+    print("Figure 4 and Table 3. Score after 10, 25, 50, 75 and 100 calls (SwarmRefine without Join)")
     for system, a in ((f"{SWARM} without Join", 72), (HPO, ""), (LLAMEA, ""), (ALONE, 72)):
         x = [get("calls", system, a, k) for k in ("10", "25", "50", "75")]
         x.append(get("calls", system, a) if "Join" in system else get("systems", system, a))
@@ -196,6 +212,6 @@ def others():
 
 
 if __name__ == "__main__":
-    for part in (systems, dimensions, pieces, agents, calls, others):
+    for part in (systems, combined, dimensions, pieces, agents, calls, others):
         part()
         print()
