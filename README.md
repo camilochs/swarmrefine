@@ -6,8 +6,7 @@
   <a href="#try-it-without-a-model"><b>Try it</b></a> &nbsp;·&nbsp;
   <a href="#use-it-with-your-model"><b>Use your model</b></a> &nbsp;·&nbsp;
   <a href="#give-it-to-an-agent"><b>Give it to an agent</b></a> &nbsp;·&nbsp;
-  <a href="#how-it-works"><b>How it works</b></a> &nbsp;·&nbsp;
-  <a href="#the-numbers"><b>Numbers</b></a>
+  <a href="#how-it-works"><b>How it works</b></a>
 </p>
 
 A language model writes optimization algorithms, and a swarm of agents, small processes with one processor core each, refines them. The model is called for one thing only, to write a new algorithm. The swarm repairs it, tests it and searches the values of its parameters without another call. This is the code of the paper *The Language Model Proposes, the Swarm Refines: Automated Design of Optimization Algorithms*. It designs algorithms for continuous black-box optimization, tested on the 24 functions of the BBOB benchmark, and [`AGENTS.md`](AGENTS.md) says what to change for another problem.
@@ -136,50 +135,6 @@ The method has five principles, and the pieces that carry them out are in [`swar
   </tr>
 </table>
 
-## The numbers
-
-On the 24 functions, in 5 dimensions, with 72 agents and 100 calls, the final algorithms score 17 % higher than the same answers of the model without the agents, and they score higher in each of the 20 runs. A small machine is enough to start, because the swarm works with 3 agents too. With more agents a good score comes sooner, and the final score also rises, mainly up to 18.
-
-<p align="center">
-  <img src="images/scores.svg" width="100%" alt="The final score of every run in 5 dimensions for SwarmRefine with 72, 5 and 3 agents, the model alone, LLaMEA-HPO and LLaMEA, with the mean of each one and its interval.">
-</p>
-
-<sub>Each sphere is the final algorithm of one run. The line is the mean and the band its 95 % interval. Every system uses the same model and 100 calls. [LLaMEA](https://github.com/XAI-liacs/LLaMEA) asks the model to change its best algorithm at every step, and LLaMEA-HPO also tunes each new one.</sub>
-
-The scores of every program on every function are in `results/scores.csv`, those on 100 combinations of the functions are in `results/scores-combined.csv`, and one command computes the numbers of the paper from them:
-
-```bash
-python results/tables.py
-```
-
-It starts like this:
-
-```
-Table 3. Final score in 5 dimensions, half of its interval, and lowest run
-  SwarmRefine, 72 agents                         0.5466  ±0.0113  0.5172  20 runs
-  SwarmRefine, 5 agents                          0.5124  ±0.0173  0.4355  20 runs
-  SwarmRefine, 3 agents                          0.5031  ±0.0173  0.4404  20 runs
-  LLaMEA-HPO                                     0.4682  ±0.0293  0.3899  10 runs
-  LLaMEA                                         0.4491  ±0.0218  0.3646  20 runs
-  Model alone                                    0.4675  ±0.0174  0.4056  20 runs
-  Tuned CMA-ES                                   0.6483
-```
-
-The tuned CMA-ES is a reference that people designed. The rest of the output has the tests, the other dimensions, and what each piece of the swarm adds.
-
-The programs are here too. This takes the final algorithm of one of the runs and scores it on three instances:
-
-```bash
-python results/program.py systems SwarmRefine 520 72 > a.py
-python -m swarmrefine.score a.py --instances 60326-60328 --seeds 421
-```
-
-```
-{'experiment': 'systems', 'system': 'SwarmRefine', 'agents': '72', 'calls': '100', 'run': '520', 'dim': '5', 'instances': '60326-60350', 'seeds': '421-423', 'program': '9d849c6176b15d97'}
-a.py  mean 0.5863
-  f1 0.9240  f2 0.8388  f3 0.1565  f4 0.1439  f5 0.9749  f6 0.8170  f7 0.9267  f8 0.8050  f9 0.8102  f10 0.7475  f11 0.8197  f12 0.6363  f13 0.7405  f14 0.8975  f15 0.1344  f16 0.2463  f17 0.6877  f18 0.5020  f19 0.2149  f20 0.7221  f21 0.6528  f22 0.3929  f23 0.1866  f24 0.0927
-```
-
 ## What is in each folder
 
 | Folder | What it has |
@@ -191,4 +146,4 @@ a.py  mean 0.5863
 | `images/` | the logo and the pictures of this page |
 | `tests/` | `pip install pytest` and `python -m pytest tests`, about fifteen minutes with four cores |
 
-The code is under the MIT license. The files of `baselines/` build on LLaMEA, whose license is in `LICENSE-LLaMEA`.
+The code is under the MIT license. The files of `baselines/` build on [LLaMEA](https://github.com/XAI-liacs/LLaMEA), whose license is in `LICENSE-LLaMEA`.
