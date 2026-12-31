@@ -6,6 +6,7 @@
   <a href="#try-it-without-a-model"><b>Try it</b></a> &nbsp;·&nbsp;
   <a href="#use-it-with-your-model"><b>Use your model</b></a> &nbsp;·&nbsp;
   <a href="#give-it-to-an-agent"><b>Give it to an agent</b></a> &nbsp;·&nbsp;
+  <a href="#the-idea-behind-it"><b>The idea</b></a> &nbsp;·&nbsp;
   <a href="#how-it-works"><b>How it works</b></a>
 </p>
 
@@ -107,6 +108,16 @@ The swarm runs code that a model wrote. That code is read before it runs and can
 [`AGENTS.md`](AGENTS.md) is written for a coding agent. It says how to install, run, check and stop, what each file of a run means, and what changes for another task. You can start with something like this:
 
 > Read AGENTS.md. Do the trial, tell me the score of the final algorithm, and then run it with the model qwen3-coder-next at `http://127.0.0.1:8000`, with 100 calls, 39 minutes and one agent for each free core.
+
+## The idea behind it
+
+It began with one question: should the language model that writes an algorithm also refine it? Suppose that a capable model returns, for a well-known problem, an algorithm built from heuristics that have stood the test of time. Do you still need the model to refine it? Not necessarily. Those heuristics may be hard to replace with something new, and the algorithm may only need small adjustments, for example in the values of its parameters. Much simpler processes can make them. SwarmRefine is based on that separation: the model writes, and the agents refine. Three ideas go with it.
+
+**Error is a condition of the design.** In my experiments, 914 of the 2,000 answers of the model did not pass their first test. A language model is stochastic, so the system has to work with answers that fail: it repairs what it can and goes on with the others. Another kind of error looks like a success. A configuration runs, has luck in its tests and scores high. Only a test that took no part in the search can find it, and for that reason the swarm compares again at the end, on instances that no agent used.
+
+**The model can be your own.** I ran two open models on machines that I had access to, and the swarm raised the score of the algorithms of both. It raised it more with the smaller one, whose algorithms start lower. With a closed model, a provider receives your problem and your algorithms, charges for every call, and can change or withdraw the model.
+
+**The judgement is yours.** Nobody writes the algorithm by hand or sets its parameters here. You decide what counts as a good algorithm (the functions, the budget and the score) and which tests have the last word. Automating the design gives you more responsibility: to make sure that the tests reward what you want.
 
 ## How it works
 
