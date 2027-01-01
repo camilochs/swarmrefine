@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://arxiv.org/abs/2612.50818"><b>Paper</b></a> &nbsp;·&nbsp;
   <a href="#try-it-without-a-model"><b>Try it</b></a> &nbsp;·&nbsp;
   <a href="#use-it-with-your-model"><b>Use your model</b></a> &nbsp;·&nbsp;
   <a href="#give-it-to-an-agent"><b>Give it to an agent</b></a> &nbsp;·&nbsp;
@@ -10,7 +11,7 @@
   <a href="#how-it-works"><b>How it works</b></a>
 </p>
 
-A language model writes optimization algorithms, and a swarm of agents, small processes with one processor core each, refines them. The model is called for one thing only, to write a new algorithm. The swarm repairs it, tests it and searches the values of its parameters without another call. This is the code of the paper *The Language Model Proposes, the Swarm Refines: Automated Design of Optimization Algorithms*. It designs algorithms for continuous black-box optimization, tested on the 24 functions of the BBOB benchmark, and [`AGENTS.md`](AGENTS.md) says what to change for another problem.
+A language model writes optimization algorithms, and a swarm of agents, small processes with one processor core each, refines them. The model is called for one thing only, to write a new algorithm. The swarm repairs it, tests it and searches the values of its parameters without another call. This is the code of the paper [*The Language Model Proposes, the Swarm Refines: Automated Design of Optimization Algorithms*](https://arxiv.org/abs/2612.50818). It designs algorithms for continuous black-box optimization, tested on the 24 functions of the BBOB benchmark, and [`AGENTS.md`](AGENTS.md) says what to change for another problem.
 
 <sub>In the animation, a recorded run with 72 agents. Each sphere is an algorithm that the model wrote, higher and darker when its score is higher. Each dot is an agent.</sub>
 
@@ -156,5 +157,22 @@ The method has five principles, and the pieces that carry them out are in [`swar
 | `baselines/` | LLaMEA, LLaMEA-HPO and the tuned CMA-ES as I ran them, with their own `requirements-baselines.txt` |
 | `images/` | the logo and the pictures of this page |
 | `tests/` | `pip install pytest` and `python -m pytest tests`, about fifteen minutes with four cores |
+
+## Cite
+
+```bibtex
+@misc{chaconsartori2026swarmrefine,
+  author        = {Chac{\'o}n Sartori, Camilo},
+  title         = {The Language Model Proposes, the Swarm Refines:
+                   Automated Design of Optimization Algorithms},
+  year          = {2026},
+  eprint        = {2612.50818},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.NE},
+  url           = {https://arxiv.org/abs/2612.50818}
+}
+```
+
+## License
 
 The code is under the MIT license. The files of `baselines/` build on [LLaMEA](https://github.com/XAI-liacs/LLaMEA), whose license is in `LICENSE-LLaMEA`.
